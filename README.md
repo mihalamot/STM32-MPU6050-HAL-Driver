@@ -21,7 +21,7 @@ Register-level MPU-6050 accelerometer/gyroscope driver for STM32 with option to 
 - Hardware interrupt enable/disable, pair with an EXTI callback + semaphore for interrupt-driven sampling
 
 ## Known limitations
-- Severe physical shock/vibration can occasionally cause an I2C bus lockup (SDA/SCL held low by the sensor). MCU reset alone will not clear it — (known I2C failure mode). Bus recovery  is not yet implemented. Full power cycle clears it.
+- Severe physical shock/vibration can occasionally cause an I2C bus lockup (known I2C failure mode). Bus recovery is not yet implemented. Full power reset fixes it.
 - Read functions use blocking HAL_I2C_Mem_Read — cannot be called directly from ISR context.
 
 ## Usage examples
