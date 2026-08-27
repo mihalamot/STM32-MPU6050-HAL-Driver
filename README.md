@@ -1,16 +1,15 @@
 # MPU6050 Interrupt-Driven Driver — STM32F446RE
 
-Register-level MPU-6050 accelerometer/gyroscope driver for STM32, built around the sensor's INT pin instead of software polling. The MPU-6050 fires a hardware interrupt on the STM32 the instant new data is ready, giving precise, jitter-free sample timing — built for feeding downstream signal processing (e.g. FFT) where consistent sample rate matters.
+Register-level MPU-6050 accelerometer/gyroscope driver for STM32 with option to enable hardware interrupts for precise sampling. MPU6050 fires a hardware interrupt on the STM32 when new data is ready.
 
 ## Hardware
 - STM32 Nucleo F446RE
 - MPU-6050 accelerometer/gyroscope (INT pin wired to an EXTI-capable GPIO)
 
 ## Concepts
-- I2C communication (MPU-6050 register read/write)
-- EXTI / hardware interrupt-driven sampling (data-ready on INT pin, no polling)
+- I2C communication 
+- EXTI / hardware interrupt-driven sampling 
 - FreeRTOS semaphore-based ISR-to-task signaling
-- Bitfield register configuration (DLPF, full-scale range, sample rate divider)
 
 ## Third party
 - ST HAL drivers (ST License)
@@ -18,24 +17,23 @@ Register-level MPU-6050 accelerometer/gyroscope driver for STM32, built around t
 
 ## Features
 - Configurable sample rate, DLPF, accel/gyro full-scale range (or use built-in defaults)
-- Full read (`readall`) or targeted reads (accel-only, gyro-only, temp-only)
-- Hardware interrupt enable/disable, decoupled from init — pair with an EXTI callback + semaphore for interrupt-driven sampling
-- Per-function status codes (HAL passthrough or custom, documented per function) — no silently ignored I2C failures
+- Full read or targeted reads (accel-only, gyro-only, temp-only)
+- Hardware interrupt enable/disable, pair with an EXTI callback + semaphore for interrupt-driven sampling
 
 ## Known limitations
-- Severe physical shock/vibration can occasionally cause an I2C bus lockup (SDA/SCL held low by the sensor). MCU reset alone will not clear it — this is a known I2C failure mode, not specific to this driver. Bus recovery (GPIO bit-bang SCL pulse sequence) is not yet implemented; a full power cycle currently clears it.
-- Read functions use blocking `HAL_I2C_Mem_Read` — do not call them directly from ISR context. Use the interrupt-enable function together with a semaphore released from your `HAL_GPIO_EXTI_Callback`, and do the actual read in a task/thread.
+- Severe physical shock/vibration can occasionally cause an I2C bus lockup (SDA/SCL held low by the sensor). MCU reset alone will not clear it — (known I2C failure mode). Bus recovery  is not yet implemented. Full power cycle clears it.
+- Read functions use blocking HAL_I2C_Mem_Read — cannot be called directly from ISR context.
 
 ## Usage examples
 
-**Basic — init with defaults, poll-read in a loop:**
+**Basic:**
 ```c
 MPU_t mpu;
-mpu_init(&hi2c1, &mpu);          // WHO_AM_I check + default config (1kHz, DLPF off, ±2g, ±250dps)
+mpu_init(&hi2c1, &mpu);          
 
 while (1) {
     if (mpu_readall(&hi2c1, &mpu) == HAL_OK) {
-        // mpu.Ax, mpu.Ay, mpu.Az, mpu.Gx, mpu.Gy, mpu.Gz, mpu.Temp_celsius
+        //access:  mpu.Ax  , mpu.Gx  ...
     }
 }
 ```
@@ -44,18 +42,20 @@ while (1) {
 ```c
 MPU_t mpu;
 mpu_get_dflt_cnfg(&mpu);         // populate struct with defaults
-mpu.accel_fs_sel = 2;            // override just what you need (here: ±8g)
-mpu.sample_rate_div = 3;         // 8kHz / (1+3) = 2kHz
+mpu.accel_fs_sel = 2;            // override desired parameters
+mpu.sample_rate_div = 3;         
 
-mpu_init_cnfg(&hi2c1, &mpu);
+mpu_init_cnfg(&hi2c1, &mpu);     
 ```
 
 **Interrupt-driven sampling (recommended for consistent sample timing):**
 ```c
-// after mpu_init(...):
+MPU_t mpu;
+mpu_init(&hi2c1, &mpu);
 mpu_enable_hardware_interrupts(&hi2c1);
 
-// in HAL_GPIO_EXTI_Callback, ISR-safe only:
+// in HAL_GPIO_EXTI_Callback, do not call read functions directly as they are not ISR safe!:
+
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
     if (GPIO_Pin == MPU_INT_Pin) {
         osSemaphoreRelease(dataReadySemHandle);
@@ -65,7 +65,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 // in a FreeRTOS task:
 for (;;) {
     osSemaphoreAcquire(dataReadySemHandle, osWaitForever);
-    mpu_read_accel(&hi2c1, &mpu);   // do the actual I2C read here, not in the ISR
+    if (mpu_readall(&hi2c1, &mpu) == HAL_OK) {
+        //access:  mpu.Ax  , mpu.Gx  ...
+    }
 }
 ```
 
