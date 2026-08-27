@@ -1,4 +1,4 @@
-# MPU6050 Interrupt-Driven Driver — STM32F446RE
+# STM32 MPU6050 HAL Driver with hardware interrupt support
 
 Register-level MPU-6050 accelerometer/gyroscope driver for STM32 with option to enable hardware interrupts for precise sampling. MPU6050 fires a hardware interrupt on the STM32 when new data is ready.
 
