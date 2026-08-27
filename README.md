@@ -2,28 +2,6 @@
 
 Register-level MPU-6050 accelerometer/gyroscope driver for STM32 with option to enable hardware interrupts for precise sampling. MPU6050 fires a hardware interrupt on the STM32 when new data is ready.
 
-## Hardware
-- STM32 Nucleo F446RE
-- MPU-6050 accelerometer/gyroscope (INT pin wired to an EXTI-capable GPIO)
-
-## Concepts
-- I2C communication 
-- EXTI / hardware interrupt-driven sampling 
-- FreeRTOS semaphore-based ISR-to-task signaling
-
-## Third party
-- ST HAL drivers (ST License)
-- FreeRTOS (CMSIS-RTOS2 API)
-
-## Features
-- Configurable sample rate, DLPF, accel/gyro full-scale range (or use built-in defaults)
-- Full read or targeted reads (accel-only, gyro-only, temp-only)
-- Hardware interrupt enable/disable, pair with an EXTI callback + semaphore for interrupt-driven sampling
-
-## Known limitations
-- Severe physical shock/vibration can occasionally cause an I2C bus lockup (known I2C failure mode). Bus recovery is not yet implemented. Full power reset fixes it.
-- Read functions use blocking HAL_I2C_Mem_Read — cannot be called directly from ISR context.
-
 ## How to start
 On STM32CubeMX, enable the I2C bus. If you will be using hardware interrupts, also enable GPIO EXTI interrupt on pin connected to MPU's INT pin. 
 Under NVIC, make sure that the proper EXTI interrupt is enabled.
@@ -84,3 +62,26 @@ mpu_read_accel(&hi2c1, &mpu);   // accel only
 mpu_read_gyro(&hi2c1, &mpu);    // gyro only
 mpu_read_temp(&hi2c1, &mpu);    // chip temp only
 ```
+
+## Hardware
+- STM32 Nucleo F446RE
+- MPU-6050 accelerometer/gyroscope (INT pin wired to an EXTI-capable GPIO)
+
+## Concepts
+- I2C communication 
+- EXTI / hardware interrupt-driven sampling 
+- FreeRTOS semaphore-based ISR-to-task signaling
+
+## Third party
+- ST HAL drivers (ST License)
+- FreeRTOS (CMSIS-RTOS2 API)
+
+## Features
+- Configurable sample rate, DLPF, accel/gyro full-scale range (or use built-in defaults)
+- Full read or targeted reads (accel-only, gyro-only, temp-only)
+- Hardware interrupt enable/disable, pair with an EXTI callback + semaphore for interrupt-driven sampling
+
+## Known limitations
+- Severe physical shock/vibration can occasionally cause an I2C bus lockup (known I2C failure mode). Bus recovery is not yet implemented. Full power reset fixes it.
+- Read functions use blocking HAL_I2C_Mem_Read — cannot be called directly from ISR context.
+
